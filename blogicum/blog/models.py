@@ -1,6 +1,5 @@
 from django.conf import settings
 from django.db import models
-from django.utils import timezone
 
 
 class PublicationState(models.Model):
@@ -38,30 +37,6 @@ class Location(PublicationState):
         return self.name
 
 
-class PostQuerySet(models.QuerySet):
-    def public(self):
-        """Посты, которые уже можно показывать любому посетителю."""
-        return self.filter(
-            is_published=True,
-            category__is_published=True,
-            pub_date__lte=timezone.now(),
-        )
-
-    def visible_to(self, user):
-        """Собственные посты видны автору независимо от статуса публикации."""
-        published = self.public()
-        if user.is_authenticated:
-            return published | self.filter(author=user)
-        return published
-
-    def with_details(self):
-        return self.select_related(
-            'author', 'category', 'location',
-        ).annotate(
-            comment_count=models.Count('comments'),
-        ).order_by('-pub_date', '-pk')
-
-
 class Post(PublicationState):
     title = models.CharField('Заголовок', max_length=256)
     text = models.TextField('Текст публикации')
@@ -82,8 +57,6 @@ class Post(PublicationState):
     image = models.ImageField(
         'Изображение', upload_to='post_images/', blank=True,
     )
-
-    objects = PostQuerySet.as_manager()
 
     class Meta:
         ordering = ['-pub_date', '-id']
